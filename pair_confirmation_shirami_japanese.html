@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ペア確認式 自己採点型しらみつぶし学習｜国語</title>
+<style>
+:root{
+  --bg:#f6f7fb; --card:#fff; --ink:#19202b; --muted:#6b7280; --line:#e5e7eb;
+  --accent:#315efb; --good:#16794c; --bad:#b42318; --tip:#fff8dd; --tipline:#e7c95b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif}
+button,select{font:inherit}
+button{cursor:pointer}
+.app{max-width:900px;margin:0 auto;padding:18px 16px 48px}
+header{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+h1{font-size:clamp(22px,4vw,32px);margin:0 0 5px;letter-spacing:.02em}
+.sub{margin:0;color:var(--muted);font-size:14px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+select,.ghost{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px}
+.stat .n{font-size:22px;font-weight:800}
+.stat .l{font-size:12px;color:var(--muted);margin-top:2px}
+.progress{height:10px;background:#e9ecf3;border-radius:999px;overflow:hidden;margin:8px 0 16px}
+.progress>div{height:100%;background:var(--accent);width:0;transition:width .35s ease}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,34px);box-shadow:0 8px 28px rgba(30,41,59,.06)}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.badge{font-size:12px;background:#eef2ff;border-radius:999px;padding:6px 9px;color:#3443a5}
+.badge.source{background:#eef8f2;color:#24633f}
+.question{font-size:clamp(22px,4.5vw,34px);font-weight:750;line-height:1.55;min-height:130px;display:flex;align-items:center}
+.options{font-size:clamp(16px,2.7vw,20px);line-height:1.8;margin-top:-4px;margin-bottom:14px;color:#394150;white-space:pre-line}
+.reveal{width:100%;border:0;border-radius:16px;background:var(--accent);color:#fff;font-weight:800;font-size:18px;padding:15px 18px;margin-top:8px}
+.answerWrap{display:none;margin-top:22px;border-top:1px solid var(--line);padding-top:20px}
+.answerWrap.show{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}
+.answerLabel{font-size:13px;color:var(--muted);font-weight:700}
+.answer{font-size:clamp(21px,4vw,29px);font-weight:850;line-height:1.5;margin:4px 0 12px}
+.explain{line-height:1.75;color:#374151;margin-top:8px}
+.tip{margin-top:14px;background:var(--tip);border-left:4px solid var(--tipline);border-radius:10px;padding:12px 14px;line-height:1.7}
+.tip strong{display:block;margin-bottom:2px}
+.judge{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.good,.bad{border:0;border-radius:16px;padding:16px 12px;font-weight:850;font-size:18px}
+.good{background:#e7f6ee;color:var(--good)}
+.bad{background:#fdecea;color:var(--bad)}
+.good:active,.bad:active,.reveal:active{transform:translateY(1px)}
+.footerline{margin-top:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(14px);background:#111827;color:#fff;padding:10px 14px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;z-index:5}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.done{display:none;text-align:center;padding:30px 10px 16px}
+.done.show{display:block}
+.done h2{font-size:30px;margin:4px 0 8px}
+.done p{color:var(--muted);line-height:1.7}
+.done button{border:0;background:var(--accent);color:white;border-radius:14px;padding:13px 18px;font-weight:800}
+.smallNote{font-size:12px;color:var(--muted);line-height:1.6;margin-top:12px}
+@media(max-width:650px){
+  header{display:block}.toolbar{justify-content:flex-start;margin-top:12px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .question{min-height:115px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div>
+    <h1>ペア確認式 しらみつぶし学習</h1>
+    <p class="sub">同じ学習事項を「別の聞き方」で2回確認。両方に正解したときだけマスター</p>
+  </div>
+  <div class="toolbar">
+    <select id="category" aria-label="単元">
+      <option value="all">全範囲</option>
+      <option value="語種">和語・漢語・外来語</option>
+      <option value="品詞">品詞</option>
+      <option value="活用">活用</option>
+      <option value="助詞">助詞</option>
+      <option value="助動詞">助動詞</option>
+      <option value="副詞">副詞・呼応</option>
+    </select>
+    <select id="pairGap" aria-label="ペア確認間隔">
+      <option value="3">確認問題まで3問あける</option>
+      <option value="5" selected>確認問題まで5問あける</option>
+      <option value="8">確認問題まで8問あける</option>
+    </select>
+    <button class="ghost" id="resetBtn">進捗リセット</button>
+  </div>
+</header>
+
+<div class="stats">
+  <div class="stat"><div class="n" id="unverified">0</div><div class="l">未確認</div></div>
+  <div class="stat"><div class="n" id="waiting">0</div><div class="l">ペア確認待ち</div></div>
+  <div class="stat"><div class="n" id="mastered">0</div><div class="l">マスター</div></div>
+  <div class="stat"><div class="n" id="wrong">0</div><div class="l">不正解回数</div></div>
+</div>
+<div class="progress"><div id="bar"></div></div>
+
+<section class="card" id="studyCard">
+  <div id="play">
+    <div class="meta">
+      <span class="badge" id="catBadge"></span>
+      <span class="badge source" id="originBadge"></span>
+      <span class="badge" id="streakBadge"></span>
+    </div>
+    <div class="question" id="question"></div>
+    <div class="options" id="options"></div>
+    <button class="reveal" id="revealBtn">回答を見る</button>
+    <div class="answerWrap" id="answerWrap">
+      <div class="answerLabel">正答</div>
+      <div class="answer" id="answer"></div>
+      <div class="explain" id="explain"></div>
+      <div class="tip" id="tip"></div>
+      <div class="judge">
+        <button class="good" id="goodBtn">✓ 正解だった</button>
+        <button class="bad" id="badBtn">× 不正解だった</button>
+      </div>
+    </div>
+    <div class="footerline">
+      <span id="seenInfo"></span>
+      <span>Space：回答を見る　←：不正解　→：正解</span>
+    </div>
+  </div>
+  <div class="done" id="done">
+    <div style="font-size:44px">🎉</div>
+    <h2>この範囲をマスターしました</h2>
+    <p>選択中の学習項目はすべて、異なる2種類の聞き方の両方に正解できました。<br>片方でも不正解なら未マスターに戻り、後で再確認されます。</p>
+    <button id="againBtn">この範囲をもう一周する</button>
+  </div>
+</section>
+<p class="smallNote">
+  進捗はこの端末のブラウザ内に自動保存されます。1つの学習項目につき「基本問題」と「言い換え確認問題」の2問を用意し、両方への正解でマスター判定します。確認問題は原則として数問あけて出題します。PDFの写真で判読できる学習事項を土台にし、判読が難しい箇所は同じ学習事項の類題に置き換えています。
+</p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const Q = [
+/* ===== 和語・漢語・外来語 ===== */
+{id:"w01",c:"語種",o:"PDF掲載内容",q:"「学校」は、和語・漢語・外来語のどれ？",a:"漢語",e:"「学校（がっこう）」は音読みで読む漢字語で、漢語に分類します。",t:"漢字で書く語でも、語種は「表記」ではなく成り立ちや読み方で考えます。"},
+{id:"w02",c:"語種",o:"PDF掲載内容",q:"「山（やま）」は、和語・漢語・外来語のどれ？",a:"和語",e:"もともと日本で使われてきた言葉で、訓読みをする語です。",t:"訓読み中心の古くからの日本語は、まず和語を疑います。"},
+{id:"w03",c:"語種",o:"PDF掲載内容",q:"「テレビ」は、和語・漢語・外来語のどれ？",a:"外来語",e:"外国語をもとに日本語に取り入れられた語です。",t:"カタカナ表記は外来語の強い手がかり。ただし「ガラス」など表記だけでなく由来も意識します。"},
+{id:"w04",c:"語種",o:"類題",q:"「勉強」は、和語・漢語・外来語のどれ？",a:"漢語",e:"「べん・きょう」と音読みする漢字語なので漢語です。",t:"二字熟語を音読みする語は漢語であることが多いです。"},
+{id:"w05",c:"語種",o:"類題",q:"「食べる」は、和語・漢語・外来語のどれ？",a:"和語",e:"日本で古くから使われてきた語で、和語です。",t:"動詞・形容詞には和語が多い、という傾向も手がかりになります。"},
+{id:"w06",c:"語種",o:"類題",q:"「ルール」は、和語・漢語・外来語のどれ？",a:"外来語",e:"英語 rule をもとに取り入れられた外来語です.",t:"外国語由来の語を日本語の音に合わせたものが外来語です。"},
+{id:"w07",c:"語種",o:"類題",q:"「天気」は、和語・漢語・外来語のどれ？",a:"漢語",e:"「てん・き」と音読みする漢字語です。",t:"音読み＋音読みの熟語は、漢語の典型です。"},
+{id:"w08",c:"語種",o:"類題",q:"「庭（にわ）」は、和語・漢語・外来語のどれ？",a:"和語",e:"訓読みで、日本にもともとあった語です。",t:"漢字一字でも、訓読みなら和語になることがあります。"},
+{id:"w09",c:"語種",o:"PDF掲載内容",q:"「ガラス」は、和語・漢語・外来語のどれ？",a:"外来語",e:"カタカナで書くことが多く、外国語由来の外来語です。",t:"外来語は英語由来だけとは限りません。"},
+{id:"w10",c:"語種",o:"類題",q:"「お知らせ」は、和語・漢語・外来語のどれ？",a:"和語",e:"「知らせる」をもとにした、日本語にもともとある語です。",t:"「お〜」が付いていても、中心語の成り立ちで考えます。"},
+{id:"w11",c:"語種",o:"類題",q:"「デパート」は、和語・漢語・外来語のどれ？",a:"外来語",e:"英語 department store に由来する外来語です。",t:"省略されたカタカナ語も外来語です。"},
+{id:"w12",c:"語種",o:"類題",q:"「見物」は、和語・漢語・外来語のどれ？",a:"漢語",e:"「けん・ぶつ」と音読みする漢字語です。",t:"見＝けん、物＝ぶつ、と音読みになっている点に注目。"},
+{id:"w13",c:"語種",o:"PDF掲載内容",q:"「もとは中国から入り、主に漢字の音読みで使われる語」を何という？",a:"漢語",e:"漢語は中国から伝わった語だけでなく、日本で漢字を組み合わせて作られた語も含みます。",t:"定義問題は「中国・音読み」をセットで覚えます。"},
+{id:"w14",c:"語種",o:"PDF掲載内容",q:"「もともと日本で使われ、主に訓読みで表される語」を何という？",a:"和語",e:"古くから日本語として使われてきた語を和語といいます。",t:"「日本・訓読み」＝和語。"},
+{id:"w15",c:"語種",o:"PDF掲載内容",q:"「漢語以外の外国語から取り入れられた語」を何という？",a:"外来語",e:"英語などから取り入れられた語で、カタカナで書くことが多いです。",t:"「外国語由来・カタカナが多い」＝外来語。"},
+{id:"w16",c:"語種",o:"PDF掲載内容",q:"「紙コップ」は、どの語種の組み合わせ？",a:"和語＋外来語",e:"「紙（かみ）」は和語、「コップ」は外来語です。異なる語種が結びついた混種語です。",t:"複合語は前半・後半を分けて判定します。"},
+{id:"w17",c:"語種",o:"類題",q:"「電子メール」は、どの語種の組み合わせ？",a:"漢語＋外来語",e:"「電子」は漢語、「メール」は外来語です。",t:"混種語は、まず語を意味のまとまりで分けます。"},
+{id:"w18",c:"語種",o:"類題",q:"「消しゴム」は、どの語種の組み合わせ？",a:"和語＋外来語",e:"「消し」は和語、「ゴム」は外来語です。",t:"活用語からできた「消し」も和語として考えます。"},
+{id:"w19",c:"語種",o:"類題",q:"「生ビール」は、どの語種の組み合わせ？",a:"和語＋外来語",e:"「生（なま）」は和語、「ビール」は外来語です。",t:"漢字だから漢語、とは限りません。読み方を確認します。"},
+{id:"w20",c:"語種",o:"類題",q:"「アルバイト先」は、どの語種の組み合わせ？",a:"外来語＋和語",e:"「アルバイト」は外来語、「先（さき）」は和語です。",t:"一語に見えても、構成要素に分けて判断します。"},
+{id:"w21",c:"語種",o:"類題",q:"異なる語種の語が組み合わさってできた語を何という？",a:"混種語",e:"和語＋漢語、漢語＋外来語など、異なる語種の組み合わせを混種語といいます。",t:"「混ざった語種」だから混種語、と名称と意味を結びつけます。"},
+{id:"w22",c:"語種",o:"類題",q:"「大人（おとな）」は漢字で書く。語種は何？",a:"和語",e:"漢字表記でも「おとな」は日本にもともとある読みの語なので和語です。",t:"語種は「漢字かカタカナか」だけでは決まりません。"},
+{id:"w23",c:"語種",o:"類題",q:"「人生」は、和語・漢語・外来語のどれ？",a:"漢語",e:"「じん・せい」と音読みするため漢語です。",t:"同じ漢字が入っていても、読み方と成り立ちを見ます。"},
+{id:"w24",c:"語種",o:"類題",q:"「話し合い」は、和語・漢語・外来語のどれ？",a:"和語",e:"「話す」「合う」という和語からできた語です。",t:"動詞の連用形からできた語は和語であることが多いです。"},
+
+/* ===== 品詞 ===== */
+{id:"p01",c:"品詞",o:"PDF掲載内容",q:"「走る」の品詞は？",a:"動詞",e:"動作・作用を表し、活用する自立語なので動詞です。",t:"「何をする？」に答え、語尾が変化する語は動詞を疑います。"},
+{id:"p02",c:"品詞",o:"PDF掲載内容",q:"「大きい」の品詞は？",a:"形容詞",e:"性質・状態を表し、終止形が「〜い」になる活用語です。",t:"終止形が「い」で終わる活用する自立語＝形容詞。"},
+{id:"p03",c:"品詞",o:"PDF掲載内容",q:"「静かだ」の品詞は？",a:"形容動詞",e:"性質・状態を表し、「だ・に・な・なら」などと活用します。",t:"終止形が「〜だ」で、連体形が「〜な」になる語を確認。"},
+{id:"p04",c:"品詞",o:"PDF掲載内容",q:"「本」の品詞は？",a:"名詞",e:"人・物・事柄などの名称を表す、活用しない自立語です。",t:"名詞は主語になりやすく、「が」「は」を付けられます。"},
+{id:"p05",c:"品詞",o:"PDF掲載内容",q:"「ゆっくり」の品詞は？",a:"副詞",e:"主に用言を修飾し、活用しない自立語です。",t:"「どのように？」と動詞などを詳しくする語は副詞。"},
+{id:"p06",c:"品詞",o:"PDF掲載内容",q:"「この」の品詞は？",a:"連体詞",e:"名詞などの体言だけを修飾する、活用しない自立語です。",t:"「この本」のように、必ず体言にかかる語＝連体詞。"},
+{id:"p07",c:"品詞",o:"PDF掲載内容",q:"「しかし」の品詞は？",a:"接続詞",e:"前後の文や語句をつなぐ、活用しない自立語です。",t:"文と文の関係を示してつなぐ語＝接続詞。"},
+{id:"p08",c:"品詞",o:"PDF掲載内容",q:"「はい」の品詞は？",a:"感動詞",e:"応答・呼びかけ・感動などを表し、他の語から独立して使える自立語です。",t:"「はい」「いいえ」「ああ」「もしもし」などは感動詞の代表。"},
+{id:"p09",c:"品詞",o:"類題",q:"「とても」の品詞は？",a:"副詞",e:"「とても速い」のように程度を表して用言を修飾します。",t:"程度を表す副詞には「とても・かなり・もっと」などがあります。"},
+{id:"p10",c:"品詞",o:"類題",q:"「あらゆる」の品詞は？",a:"連体詞",e:"「あらゆる場合」のように体言を直接修飾します。",t:"連体詞は活用せず、名詞にだけかかります。"},
+{id:"p11",c:"品詞",o:"類題",q:"「だから」の品詞は？（文頭で前文を受ける場合）",a:"接続詞",e:"前の内容を理由として、後の内容につなぐ接続詞です。",t:"「だから・しかし・そして・ところで」は文の接続関係で覚えると強いです。"},
+{id:"p12",c:"品詞",o:"類題",q:"「まあ！」の「まあ」の品詞は？",a:"感動詞",e:"驚きなどの感動を表し、独立して使われます。",t:"文の成分として他語にかからず、感情や応答を表すなら感動詞。"},
+{id:"p13",c:"品詞",o:"類題",q:"「きれいだ」の品詞は？",a:"形容動詞",e:"「きれいだ・きれいな・きれいに」と活用する形容動詞です。",t:"「きれい」は「い」で終わって見えても、形容詞ではありません。"},
+{id:"p14",c:"品詞",o:"類題",q:"「ある」の品詞は？（机の上に本がある）",a:"動詞",e:"存在を表す動詞です。",t:"「ある」は活用します。語の意味だけでなく、活用の有無も確認。"},
+{id:"p15",c:"品詞",o:"PDF掲載内容",q:"自立語で、活用があり、動作・作用・存在を表す品詞は？",a:"動詞",e:"品詞分類では「自立語／付属語」「活用の有無」「働き」の順に絞ると安定します。",t:"分類の樹形図を頭に作る：自立語→活用あり→動詞・形容詞・形容動詞。"},
+{id:"p16",c:"品詞",o:"PDF掲載内容",q:"自立語で、活用がなく、主に体言だけを修飾する品詞は？",a:"連体詞",e:"連体詞は体言を修飾することに特化した品詞です。",t:"「この・その・あの・どの・大きな・小さな・あらゆる」が代表。"},
+{id:"p17",c:"品詞",o:"PDF掲載内容",q:"付属語で、活用しない品詞は？",a:"助詞",e:"助詞は単独で文節を作らず、他の語に付いて関係や意味を添えます。",t:"付属語→活用なし＝助詞、活用あり＝助動詞。"},
+{id:"p18",c:"品詞",o:"PDF掲載内容",q:"付属語で、活用する品詞は？",a:"助動詞",e:"助動詞は他の語に付いて意味を加え、活用します。",t:"助詞と助動詞の最大の違いは「活用するか」。"},
+{id:"p19",c:"品詞",o:"類題",q:"「私の本」の「の」の品詞は？",a:"助詞（格助詞）",e:"「私」と「本」の関係を示す格助詞です。",t:"同じ「の」でも終助詞になる場合があります。文中での働きを見ること。"},
+{id:"p20",c:"品詞",o:"類題",q:"「読まない」の「ない」の品詞は？",a:"助動詞",e:"動詞「読む」に否定の意味を加える助動詞「ない」です。",t:"「本がない」の「ない」は形容詞。「読まない」の「ない」は助動詞。前の語を見ると識別しやすいです。"},
+
+/* ===== 活用 ===== */
+{id:"k01",c:"活用",o:"PDF掲載内容",q:"動詞「書く」の活用の種類は？",a:"五段活用",e:"書か・書き・書く・書く・書け・書け と五つの段にわたって活用します。",t:"「ない」を付けて「書かない」になる語は五段活用の可能性が高いです。"},
+{id:"k02",c:"活用",o:"PDF掲載内容",q:"動詞「起きる」の活用の種類は？",a:"上一段活用",e:"「起き」までが語幹で、「き」がイ段。語尾が一段に活用します。",t:"「〜いる」で、ないを付けても語幹が変わらない語は上一段を疑います。"},
+{id:"k03",c:"活用",o:"PDF掲載内容",q:"動詞「食べる」の活用の種類は？",a:"下一段活用",e:"「食べ」までが語幹で、「べ」がエ段。語尾が一段に活用します。",t:"「〜える」で、ないを付けても語幹が変わらない語は下一段のことが多いです。"},
+{id:"k04",c:"活用",o:"PDF掲載内容",q:"動詞「来る」の活用の種類は？",a:"カ行変格活用",e:"「来る」はカ行変格活用で、活用のしかたが特別です。",t:"現代語のカ変は基本的に「来る」だけ。"},
+{id:"k05",c:"活用",o:"PDF掲載内容",q:"動詞「する」の活用の種類は？",a:"サ行変格活用",e:"「する」と「勉強する」などの複合語はサ行変格活用です。",t:"「〜する」はサ変、とまず覚えてよいです。"},
+{id:"k06",c:"活用",o:"類題",q:"「書かない」の「書か」は何形？",a:"未然形",e:"否定の助動詞「ない」につながる「書か」は未然形です。",t:"未然形は「ない・う（よう）・れる（られる）・せる（させる）」などにつながります。"},
+{id:"k07",c:"活用",o:"類題",q:"「書きます」の「書き」は何形？",a:"連用形",e:"助動詞「ます」につながるため連用形です。",t:"連用形は「ます・た・て」などにつながりやすいです。"},
+{id:"k08",c:"活用",o:"類題",q:"「鳥が飛ぶ。」の「飛ぶ」は何形？",a:"終止形",e:"文を言い切っている形なので終止形です。",t:"句点の直前で言い切る形＝終止形。"},
+{id:"k09",c:"活用",o:"類題",q:"「空を飛ぶ鳥」の「飛ぶ」は何形？",a:"連体形",e:"名詞「鳥」を修飾しているため連体形です。",t:"終止形と同じ形でも、後ろに名詞があれば連体形。"},
+{id:"k10",c:"活用",o:"類題",q:"「飛べば」の「飛べ」は何形？",a:"仮定形",e:"接続助詞「ば」に続く形なので仮定形です。",t:"現代語では「〜ば」の直前は仮定形。"},
+{id:"k11",c:"活用",o:"類題",q:"「急げ。」の「急げ」は何形？",a:"命令形",e:"命令の意味で文を言い切る形です。",t:"相手に動作を命じる形＝命令形。"},
+{id:"k12",c:"活用",o:"類題",q:"「高くない」の「高く」は、形容詞「高い」の何形？",a:"連用形",e:"形容詞「高い」の連用形「高く」に「ない」が続いています。",t:"形容詞の連用形は「く・かっ」など。"},
+{id:"k13",c:"活用",o:"類題",q:"「高ければ」の「高けれ」は何形？",a:"仮定形",e:"形容詞「高い」の仮定形は「高けれ」です。",t:"形容詞も「ば」の前は仮定形。"},
+{id:"k14",c:"活用",o:"類題",q:"「静かに話す」の「静かに」は、形容動詞「静かだ」の何形？",a:"連用形",e:"形容動詞「静かだ」の連用形の一つが「静かに」です。",t:"形容動詞の連用形は「だっ・で・に」。"},
+{id:"k15",c:"活用",o:"類題",q:"「静かな部屋」の「静かな」は何形？",a:"連体形",e:"名詞「部屋」を修飾する形なので連体形です。",t:"形容動詞の連体形は「〜な」。"},
+{id:"k16",c:"活用",o:"類題",q:"「静かなら」の「静かなら」は何形？",a:"仮定形",e:"形容動詞「静かだ」の仮定形です。",t:"形容動詞の仮定形は「〜なら」。"},
+
+/* ===== 助詞 ===== */
+{id:"j01",c:"助詞",o:"PDF掲載内容",q:"「私が読む」の「が」は何助詞？",a:"格助詞",e:"名詞「私」と述語「読む」の関係を示す格助詞です。",t:"格助詞は体言などに付いて、文中の他の語との関係を示します。"},
+{id:"j02",c:"助詞",o:"PDF掲載内容",q:"「本を読む」の「を」は何助詞？",a:"格助詞",e:"対象を示し、名詞と動詞の関係を作る格助詞です。",t:"「を・に・が・と・より・で・から・の・へ・や」が代表的な格助詞。"},
+{id:"j03",c:"助詞",o:"PDF掲載内容",q:"「雨なので、出かけない」の「ので」は何助詞？",a:"接続助詞",e:"前後の文節・文を理由の関係でつなぐ接続助詞です。",t:"接続助詞は活用語などに付き、前後をつなぐ働きをします。"},
+{id:"j04",c:"助詞",o:"類題",q:"「雨が降っても行く」の「ても」は何助詞？",a:"接続助詞",e:"逆接条件を表して前後をつなぐ接続助詞です。",t:"「ば・と・ても・けれど・が・のに・ので・から・し・て・ながら」など。"},
+{id:"j05",c:"助詞",o:"PDF掲載内容",q:"「私も行く」の「も」は何助詞？",a:"副助詞",e:"「私」に「同様に」という意味を添える副助詞です。",t:"副助詞は語にさまざまな意味を添えます。"},
+{id:"j06",c:"助詞",o:"類題",q:"「一人だけ残った」の「だけ」は何助詞？",a:"副助詞",e:"限定の意味を添える副助詞です。",t:"「は・も・こそ・さえ・でも・しか・まで・だけ・ほど・くらい・など・ばかり」など。"},
+{id:"j07",c:"助詞",o:"PDF掲載内容",q:"「きれいだね」の「ね」は何助詞？",a:"終助詞",e:"文末に付いて、相手への確認・同意を求める気持ちを表す終助詞です。",t:"文末に付いて話し手の気持ちを添える語は終助詞。"},
+{id:"j08",c:"助詞",o:"類題",q:"「早く来いよ」の「よ」は何助詞？",a:"終助詞",e:"文末に付いて、念押し・呼びかけなどの気持ちを添えます。",t:"「か・な・ね・よ・ぞ・さ・わ」などが代表的な終助詞。"},
+{id:"j09",c:"助詞",o:"類題",q:"「東京から大阪まで」の「から」は何助詞？",a:"格助詞",e:"起点を示して名詞「東京」と他の語の関係を作る格助詞です。",t:"「から」は接続助詞にもなります。名詞に付くか、活用語に付くかを見る。"},
+{id:"j10",c:"助詞",o:"類題",q:"「寒いから、窓を閉める」の「から」は何助詞？",a:"接続助詞",e:"活用語「寒い」に付いて理由を示し、後の文につなぐ接続助詞です。",t:"同じ「から」でも、名詞の後なら格助詞、活用語の後で理由なら接続助詞。"},
+{id:"j11",c:"助詞",o:"類題",q:"「私の本」の「の」は何助詞？",a:"格助詞",e:"名詞同士の所属・関係を示す格助詞です。",t:"「の」は文末で疑問・説明の気持ちを表す終助詞になることもあります。"},
+{id:"j12",c:"助詞",o:"類題",q:"「どうしたの？」の「の」は何助詞？",a:"終助詞",e:"文末に付いて問いかけ・説明を求める気持ちを表す終助詞です。",t:"助詞の識別は「同じ形でも位置と働きが違う」がポイント。"},
+
+/* ===== 助動詞 ===== */
+{id:"a01",c:"助動詞",o:"PDF掲載内容",q:"「弟にケーキを食べられた」の「られ」の意味は？",a:"受け身",e:"主語が他者から動作を受ける意味です。",t:"「〜によって／〜に」動作を受ける関係なら受け身。"},
+{id:"a02",c:"助動詞",o:"PDF掲載内容",q:"「私は100mなら泳げる」の「れる」に相当する意味は？",a:"可能",e:"「〜することができる」という可能の意味です。",t:"「できる」に言い換えられれば可能。"},
+{id:"a03",c:"助動詞",o:"PDF掲載内容",q:"「先生が来られる」の「られる」の意味は？",a:"尊敬",e:"先生の動作を高めて表す尊敬の意味です。",t:"主語が目上の人で、その動作を高めているかを確認。"},
+{id:"a04",c:"助動詞",o:"PDF掲載内容",q:"「昔のことが思い出される」の「れる」の意味は？",a:"自発",e:"自然とそうなる、という自発の意味です。",t:"「自然と〜してしまう」の感覚なら自発。"},
+{id:"a05",c:"助動詞",o:"類題",q:"「母が子どもに野菜を食べさせる」の「させる」の意味は？",a:"使役",e:"他者に動作をさせる使役の助動詞です。",t:"「〜に…させる」＝使役。"},
+{id:"a06",c:"助動詞",o:"PDF掲載内容",q:"「今日は行かない」の「ない」の意味は？",a:"打消し（否定）",e:"動詞「行く」を否定しています。",t:"動詞などに付く「ない」は助動詞。存在の「ない」は形容詞。"},
+{id:"a07",c:"助動詞",o:"類題",q:"「海へ行きたい」の「たい」の意味は？",a:"希望",e:"話し手の希望を表す助動詞です。",t:"「〜したい」＝希望。"},
+{id:"a08",c:"助動詞",o:"類題",q:"「弟は遊びたがる」の「たがる」の意味は？",a:"希望",e:"主に第三者の希望の様子を表します。",t:"自分の希望は「たい」、他者の希望の様子は「たがる」が基本。"},
+{id:"a09",c:"助動詞",o:"PDF掲載内容",q:"「明日は晴れるそうだ」の「そうだ」の意味は？",a:"伝聞",e:"「聞いたところによると」という伝聞の意味です。",t:"終止形に付く「〜そうだ」は伝聞。「降りそうだ」は様態。"},
+{id:"a10",c:"助動詞",o:"PDF掲載内容",q:"「雨が降りそうだ」の「そうだ」の意味は？",a:"様態",e:"見た様子から、今にもそうなりそうだと判断しています。",t:"連用形に付く「〜そうだ」は様態。"},
+{id:"a11",c:"助動詞",o:"類題",q:"「まるで雪のようだ」の「ようだ」の意味は？",a:"比況（たとえ）",e:"雪にたとえて、似た様子を表しています。",t:"「まるで〜ようだ」は比況の典型。"},
+{id:"a12",c:"助動詞",o:"類題",q:"「外がぬれている。雨が降ったようだ」の「ようだ」の意味は？",a:"推定",e:"根拠から判断して推定しています。",t:"たとえではなく、状況から「〜らしい」と判断しているなら推定。"},
+{id:"a13",c:"助動詞",o:"PDF掲載内容",q:"「彼は学生らしい」の「らしい」の意味は？",a:"推定",e:"得た情報や状況から、そうであると推定しています。",t:"「どうやら〜らしい」なら推定になりやすいです。"},
+{id:"a14",c:"助動詞",o:"類題",q:"「子どもらしい笑顔」の「らしい」の意味は？",a:"典型的な性質（形容詞型の接尾語的用法）",e:"「いかにも子どもにふさわしい」という意味です。学校文法では助動詞「らしい」の『推定』と区別して扱うことがあります。",t:"「AらしいB」＝Aにふさわしい、という用法と「Aらしい。」＝推定を区別。"},
+{id:"a15",c:"助動詞",o:"PDF掲載内容",q:"「昨日、映画を見た」の「た」の意味は？",a:"過去",e:"過去に起こったことを表します。",t:"「た」には過去だけでなく、完了・存続などの用法もあります。"},
+{id:"a16",c:"助動詞",o:"類題",q:"「宿題がやっと終わった」の「た」の意味は？",a:"完了",e:"動作が完了したことを表します。",t:"文脈によって「過去」か「完了」かを判断します。"},
+{id:"a17",c:"助動詞",o:"PDF掲載内容",q:"「明日は行こう」の「う」の意味は？",a:"意志",e:"話し手がこれからしようとする意志を表します。",t:"一人称＋「う／よう」は意志になりやすいです。"},
+{id:"a18",c:"助動詞",o:"類題",q:"「明日は雨が降るだろう」に近い「う／よう」の意味は？",a:"推量",e:"話し手の予想・推量を表します。",t:"人の意志ではなく事柄の見込みなら推量。"},
+{id:"a19",c:"助動詞",o:"類題",q:"「二度と行くまい」の「まい」の意味は？",a:"打消しの意志",e:"「行かないつもりだ」という強い否定の意志です。",t:"一人称の行動に関われば打消しの意志になりやすいです。"},
+{id:"a20",c:"助動詞",o:"類題",q:"「彼はもう来るまい」の「まい」の意味は？",a:"打消しの推量",e:"「たぶん来ないだろう」という否定の推量です。",t:"第三者や事柄について予想しているなら打消しの推量。"},
+{id:"a21",c:"助動詞",o:"類題",q:"「私は生徒です」の「です」は何を表す助動詞？",a:"丁寧な断定",e:"「だ」の丁寧な言い方で、断定を丁寧に表します。",t:"「です」は丁寧さ＋断定の働き。"},
+{id:"a22",c:"助動詞",o:"類題",q:"「毎朝走ります」の「ます」は何を表す助動詞？",a:"丁寧",e:"動作を丁寧に述べる助動詞です。",t:"「ます」は連用形に接続して丁寧の意味を加えます。"},
+
+/* ===== 副詞・呼応 ===== */
+{id:"f01",c:"副詞",o:"PDF掲載内容",q:"「とても美しい」の「とても」は、主に何を表す副詞？",a:"程度",e:"「美しい」程度を強める副詞です。",t:"「とても・かなり・もっと・少し」などは程度の副詞。"},
+{id:"f02",c:"副詞",o:"PDF掲載内容",q:"「ゆっくり歩く」の「ゆっくり」は、主に何を表す副詞？",a:"状態",e:"歩く様子・状態を詳しくしています。",t:"動作が「どのように」行われるかを表すのが状態の副詞。"},
+{id:"f03",c:"副詞",o:"PDF掲載内容",q:"「決して約束を破らない」の「決して」と呼応する表現は？",a:"「ない」などの打消し",e:"「決して」は後ろに打消しの表現を伴う陳述の副詞です。",t:"決して〜ない、をセットで覚えます。"},
+{id:"f04",c:"副詞",o:"PDF掲載内容",q:"「もし雨なら中止する」の「もし」と呼応しやすい表現は？",a:"「なら・ば・たら」などの仮定",e:"「もし」は仮定の条件を示す表現と呼応します。",t:"もし〜なら／ば／たら。"},
+{id:"f05",c:"副詞",o:"PDF掲載内容",q:"「まるで夢のようだ」の「まるで」と呼応する表現は？",a:"「ようだ」などの比況",e:"「まるで」はたとえを表す「ようだ」などと呼応します。",t:"まるで〜ようだ、を一組で覚えます。"},
+{id:"f06",c:"副詞",o:"PDF掲載内容",q:"「たぶん明日は晴れるだろう」の「たぶん」と呼応する表現は？",a:"「だろう」などの推量",e:"「たぶん」は推量の表現と呼応します。",t:"たぶん〜だろう／でしょう。"},
+{id:"f07",c:"副詞",o:"PDF掲載内容",q:"「ぜひ参加したい」の「ぜひ」と呼応する表現は？",a:"「たい」などの希望",e:"「ぜひ」は強い希望・願望の表現と結びつきます。",t:"ぜひ〜たい／てほしい。"},
+{id:"f08",c:"副詞",o:"類題",q:"「なぜ来なかったのか」の「なぜ」と呼応する表現は？",a:"疑問の表現「か」など",e:"理由を問う疑問の副詞で、疑問表現と結びつきます。",t:"なぜ〜か。"},
+{id:"f09",c:"副詞",o:"類題",q:"「少し寒い」の「少し」の品詞は？",a:"副詞",e:"形容詞「寒い」の程度を修飾しています。",t:"名詞を修飾するなら連体詞、用言を修飾するなら副詞をまず考えます。"},
+{id:"f10",c:"副詞",o:"類題",q:"「突然、雨が降り出した」の「突然」の品詞は？",a:"副詞",e:"「降り出した」という動作の起こり方を修飾しています。",t:"「突然に」と言える語でも、文中で直接用言を修飾していれば副詞として扱います。"},
+{id:"f11",c:"副詞",o:"類題",q:"「もっと速く走る」の「もっと」は何を表す副詞？",a:"程度",e:"「速く」の程度をさらに高める副詞です。",t:"副詞は動詞だけでなく、形容詞・形容動詞や別の副詞も修飾します。"},
+{id:"f12",c:"副詞",o:"類題",q:"「しっかり勉強する」の「しっかり」は何を表す副詞？",a:"状態",e:"勉強する様子・仕方を表しています。",t:"「どんなふうに？」に答える副詞は状態を表すことが多いです。"}
+];
+
+const STORAGE = "shirami_jp_pair_v2";
+let saved = JSON.parse(localStorage.getItem(STORAGE) || "{}");
+saved.stats ||= {};
+saved.totalCorrect ||= 0;
+saved.totalWrong ||= 0;
+saved.round ||= 0;
+saved.pairGap ||= 5;
+saved.category ||= "all";
+
+const category = document.getElementById("category");
+const pairGap = document.getElementById("pairGap");
+category.value = saved.category;
+pairGap.value = String(saved.pairGap);
+
+const el = id => document.getElementById(id);
+let current = null;
+let currentVariant = "A";
+let revealed = false;
+let transitionLock = false;
+
+function state(id){
+  if(!saved.stats[id]){
+    saved.stats[id] = {
+      passed: null,          // null / "A" / "B" : 片方だけ正解済み
+      mastered: false,
+      correct: 0,
+      wrong: 0,
+      seenA: 0,
+      seenB: 0,
+      last: -999,
+      pairReadyAt: 0,
+      nextFirst: Math.random() < .5 ? "A" : "B"
+    };
+  }
+  return saved.stats[id];
+}
+
+function filtered(){
+  return Q.filter(x => category.value==="all" || x.c===category.value);
+}
+function mastered(q){ return !!state(q.id).mastered; }
+
+function makeVariantB(item){
+  let s = item.q;
+
+  const reps = [
+    ["は、和語・漢語・外来語のどれ？", "を日本語の語種で分類すると何ですか？"],
+    ["は、どの語種の組み合わせ？", "を構成する語種を、前から順に答えてください。"],
+    ["の品詞は？", "を品詞分類すると何に当たりますか？"],
+    ["は何助詞？", "は、格助詞・接続助詞・副助詞・終助詞のどれですか？"],
+    ["は何形？", "の活用形を答えてください。"],
+    ["は何を表す副詞？", "は、どのような働き・意味を表す副詞ですか？"],
+    ["の活用の種類は？", "は、五段・上一段・下一段・カ変・サ変のどの活用ですか？"],
+    ["の意味は？", "がこの文で表している意味を答えてください。"],
+    ["を何という？", "に当てはまる用語を答えてください。"],
+    ["を何といいますか？", "に当てはまる用語を答えてください。"],
+    ["と呼応する表現は？", "と組み合わせて使われやすい表現を答えてください。"],
+    ["と呼応しやすい表現は？", "と組み合わせて使われやすい表現を答えてください。"],
+    ["は、主に何を表す副詞？", "は、程度・状態などのどんな意味を表していますか？"]
+  ];
+
+  for(const [a,b] of reps){
+    if(s.includes(a)){
+      return s.replace(a,b);
+    }
+  }
+
+  // 定義型など、上の規則に当てはまらない場合も
+  // 同一内容を問い直すが、答えそのものは表示しない。
+  if(s.endsWith("？")){
+    return "別の聞き方で確認します。" + s.replace(/？$/,"。答えをもう一度考えてください。");
+  }
+  return "別の聞き方で確認します。" + s;
+}
+
+function variantQuestion(item, variant){
+  return variant === "A" ? item.q : makeVariantB(item);
+}
+
+function eligibleVariant(q){
+  const s = state(q.id);
+  if(s.mastered) return null;
+
+  // まだ片方も通過していない場合は、A/Bのどちらかから開始
+  if(!s.passed) return s.nextFirst || "A";
+
+  // 片方正解済み。確認問題は一定数あける
+  if(saved.round >= s.pairReadyAt){
+    return s.passed === "A" ? "B" : "A";
+  }
+  return null;
+}
+
+function waitingCount(){
+  return filtered().filter(q => {
+    const s=state(q.id);
+    return !s.mastered && !!s.passed;
+  }).length;
+}
+
+function weightedPick(entries){
+  if(entries.length===1) return entries[0];
+
+  // 直近2問と同じ学習項目はできるだけ避ける
+  let candidates = entries.filter(x => saved.round - state(x.q.id).last >= 2);
+  if(!candidates.length) candidates = entries;
+
+  // 未出題を優先しつつ、不正解の多い項目も優先
+  const unseen = candidates.filter(x => {
+    const s=state(x.q.id);
+    return x.v==="A" ? s.seenA===0 : s.seenB===0;
+  });
+  if(unseen.length && Math.random() < .68){
+    return unseen[Math.floor(Math.random()*unseen.length)];
+  }
+
+  const weights = candidates.map(x => {
+    const s=state(x.q.id);
+    const seen = x.v==="A" ? s.seenA : s.seenB;
+    const isPairCheck = !!s.passed;
+    return 1 + s.wrong*2.5 + (seen===0?2.2:0) + (isPairCheck?1.6:0);
+  });
+
+  let r=Math.random()*weights.reduce((a,b)=>a+b,0);
+  for(let i=0;i<candidates.length;i++){
+    r-=weights[i];
+    if(r<=0) return candidates[i];
+  }
+  return candidates[candidates.length-1];
+}
+
+function pickNext(){
+  const pool = filtered();
+  const active = pool.filter(q => !mastered(q));
+  updateStats();
+
+  if(!active.length){
+    showDone();
+    return;
+  }
+
+  let entries = [];
+  for(const q of active){
+    const v = eligibleVariant(q);
+    if(v) entries.push({q,v});
+  }
+
+  // 全項目が確認待ちで、指定間隔を満たすものがない場合は、
+  // 最も待っている確認問題を繰り上げる。
+  if(!entries.length){
+    const waiting = active
+      .filter(q => !!state(q.id).passed)
+      .sort((a,b)=>state(a.id).pairReadyAt-state(b.id).pairReadyAt);
+    if(waiting.length){
+      const q=waiting[0], s=state(q.id);
+      entries=[{q, v:s.passed==="A" ? "B" : "A"}];
+    }
+  }
+
+  const chosen = weightedPick(entries);
+  current = chosen.q;
+  currentVariant = chosen.v;
+  revealed=false;
+  transitionLock=false;
+
+  const s=state(current.id);
+  if(currentVariant==="A") s.seenA++;
+  else s.seenB++;
+  s.last=saved.round;
+
+  save();
+  renderQuestion();
+}
+
+function renderQuestion(){
+  const s=state(current.id);
+  el("play").style.display="";
+  el("done").classList.remove("show");
+
+  el("catBadge").textContent=current.c;
+  el("originBadge").textContent =
+    currentVariant==="A" ? current.o : "言い換え確認";
+
+  if(s.passed){
+    el("streakBadge").textContent =
+      `ペア確認 2問目｜1問目 ${s.passed} をクリア済み`;
+  }else{
+    el("streakBadge").textContent =
+      `ペア確認 1問目｜${currentVariant}パターン`;
+  }
+
+  el("question").textContent=variantQuestion(current,currentVariant);
+  el("options").textContent=current.opts || "";
+  el("answer").textContent=current.a;
+  el("explain").textContent=current.e || "";
+
+  if(current.t){
+    el("tip").style.display="";
+    el("tip").innerHTML="<strong>考え方のコツ</strong>"+current.t;
+  }else{
+    el("tip").style.display="none";
+  }
+
+  el("answerWrap").classList.remove("show");
+  el("revealBtn").style.display="";
+  const seen = currentVariant==="A" ? s.seenA : s.seenB;
+  el("seenInfo").textContent=`この聞き方：${seen}回目`;
+}
+
+function reveal(){
+  if(!current || revealed || transitionLock) return;
+  revealed=true;
+  el("answerWrap").classList.add("show");
+  el("revealBtn").style.display="none";
+  setTimeout(()=>el("goodBtn").focus(),80);
+}
+
+function judge(ok){
+  if(!current || !revealed || transitionLock) return;
+  transitionLock=true;
+
+  const s=state(current.id);
+  saved.round++;
+
+  if(ok){
+    s.correct++;
+    saved.totalCorrect++;
+
+    if(!s.passed){
+      // 1問目を通過。反対側の聞き方を後で出す
+      s.passed=currentVariant;
+      s.pairReadyAt=saved.round + Number(pairGap.value);
+      toast(`1問目クリア → ${pairGap.value}問ほど後に言い換え確認`);
+    }else if(s.passed !== currentVariant){
+      // 異なる2問の両方に正解
+      s.mastered=true;
+      s.passed=null;
+      toast("2種類とも正解 → マスター！");
+    }else{
+      // 通常は起こらない保険
+      s.pairReadyAt=saved.round + Number(pairGap.value);
+      toast("正解として記録");
+    }
+  }else{
+    s.wrong++;
+    saved.totalWrong++;
+
+    // 片方でも不正解ならペア成立を取り消す
+    s.passed=null;
+    s.mastered=false;
+    s.pairReadyAt=0;
+
+    // 次回は今回とは反対の聞き方から始めて、丸暗記を避ける
+    s.nextFirst = currentVariant==="A" ? "B" : "A";
+    toast("不正解 → ペア判定をリセットして再学習");
+  }
+
+  save();
+  updateStats();
+  setTimeout(pickNext, 480);
+}
+
+function updateStats(){
+  const pool=filtered();
+  const m=pool.filter(q=>state(q.id).mastered).length;
+  const w=pool.filter(q=>!state(q.id).mastered && !!state(q.id).passed).length;
+  const u=pool.length-m-w;
+
+  el("unverified").textContent=u;
+  el("waiting").textContent=w;
+  el("mastered").textContent=m;
+  el("wrong").textContent=saved.totalWrong;
+  el("bar").style.width=(pool.length?m/pool.length*100:0)+"%";
+}
+
+function showDone(){
+  el("play").style.display="none";
+  el("done").classList.add("show");
+  updateStats();
+}
+
+function save(){
+  saved.pairGap=Number(pairGap.value);
+  saved.category=category.value;
+  localStorage.setItem(STORAGE,JSON.stringify(saved));
+}
+
+function toast(msg){
+  el("toast").textContent=msg;
+  el("toast").classList.add("show");
+  setTimeout(()=>el("toast").classList.remove("show"),1050);
+}
+
+function resetScope(){
+  const name=category.options[category.selectedIndex].text;
+  if(!confirm(`${name}の学習進捗をリセットしますか？`)) return;
+  filtered().forEach(q=>delete saved.stats[q.id]);
+  saved.totalCorrect=0;
+  saved.totalWrong=0;
+  saved.round=0;
+  save();
+  pickNext();
+}
+
+function resetForAnotherRound(){
+  filtered().forEach(q=>{
+    const s=state(q.id);
+    s.passed=null;
+    s.mastered=false;
+    s.pairReadyAt=0;
+    s.nextFirst=Math.random()<.5?"A":"B";
+  });
+  save();
+  pickNext();
+}
+
+el("revealBtn").addEventListener("click",reveal);
+el("goodBtn").addEventListener("click",()=>judge(true));
+el("badBtn").addEventListener("click",()=>judge(false));
+el("resetBtn").addEventListener("click",resetScope);
+el("againBtn").addEventListener("click",resetForAnotherRound);
+
+category.addEventListener("change",()=>{
+  save();
+  pickNext();
+});
+
+pairGap.addEventListener("change",()=>{
+  save();
+  updateStats();
+});
+
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space"){
+    e.preventDefault();
+    reveal();
+  }
+  if(revealed && e.key==="ArrowRight") judge(true);
+  if(revealed && e.key==="ArrowLeft") judge(false);
+});
+
+updateStats();
+pickNext();
+</script>
+</body>
+</html>
